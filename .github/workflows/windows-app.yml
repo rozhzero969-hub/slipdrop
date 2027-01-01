@@ -1,0 +1,68 @@
+name: Windows app
+# Raise "version" in package.json and push: this builds SlipDrop-Setup.exe and puts it under Releases.
+# Installed apps pick the new version up by themselves.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-app
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      needed: ${{ steps.look.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "needed=false"; else echo "needed=true"; fi >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: check
+    if: needs.check.outputs.needed == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:desktop
+      - run: npx electron-builder --win --publish never
+      - name: Start it once on a real Windows
+        shell: pwsh
+        run: |
+          $env:SLIPDROP_DATA = "$env:RUNNER_TEMP\slipdrop"
+          New-Item -ItemType Directory -Force $env:SLIPDROP_DATA | Out-Null
+          $p = Start-Process "release\win-unpacked\SlipDrop.exe" -PassThru
+          Start-Sleep 15
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+          [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
+          $b.Save("$pwd\release\started.png")
+          if ($p.HasExited) { throw "SlipDrop closed by itself with code $($p.ExitCode)" }
+          if (-not (Test-Path "$env:SLIPDROP_DATA\settings.json")) { throw "SlipDrop didn't get as far as its settings" }
+          Stop-Process -Name SlipDrop -Force
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: started, path: release/started.png, if-no-files-found: ignore }
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          gh release create "$tag" release/SlipDrop-Setup.exe release/SlipDrop-Setup.exe.blockmap release/latest.yml \
+            --target "$GITHUB_SHA" --title "SlipDrop ${tag#v}" --notes "Download SlipDrop-Setup.exe and open it. Windows may say it doesn't know the app: choose More info, then Run anyway."
