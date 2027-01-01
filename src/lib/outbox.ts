@@ -118,8 +118,10 @@ async function work() {
 async function deliver(item: Outgoing) {
   const photo = new Blob([item.photo], { type: 'image/jpeg' })
   const thumb = new Blob([item.thumb], { type: 'image/jpeg' })
-  await upload(item.thumbPath, thumb, () => {})
-  await upload(item.photoPath, photo, (p) => update(item.id, { progress: 0.05 + p * 0.85 }))
+  await Promise.all([
+    upload(item.thumbPath, thumb, () => {}),
+    upload(item.photoPath, photo, (p) => update(item.id, { progress: 0.05 + p * 0.85 })),
+  ])
 
   const values = {
     invoice_number: item.invoice, photo_path: item.photoPath, thumb_path: item.thumbPath,
@@ -138,12 +140,15 @@ async function deliver(item: Outgoing) {
     }
   }
   if (!row) {
-    // a retry after a lost reply finds its own row already there
-    const { error } = await supabase.from('receipts').upsert({ id: item.id, team_id: item.team, ...values }, { onConflict: 'id', ignoreDuplicates: true })
+    const { data, error } = await supabase.from('receipts').upsert({ id: item.id, team_id: item.team, ...values }, { onConflict: 'id', ignoreDuplicates: true }).select()
     check(error)
-    const { data, error: e2 } = await supabase.from('receipts').select().eq('id', item.id).single()
-    check(e2)
-    row = data as Receipt
+    row = (data as Receipt[])[0]
+    if (!row) {
+      // a retry after a lost reply: the receipt is already there
+      const { data: mine, error: e2 } = await supabase.from('receipts').select().eq('id', item.id).single()
+      check(e2)
+      row = mine as Receipt
+    }
   }
   await Promise.all([seedImage(item.photoPath, photo), seedImage(item.thumbPath, thumb)])
   putReceipt(row)

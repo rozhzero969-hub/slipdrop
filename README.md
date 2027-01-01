@@ -4,7 +4,7 @@ Take a photo of a receipt on your iPhone. It lands in a folder on your PC, cropp
 
 1. Type the invoice number: `#0088`
 2. Point the camera at the receipt. SlipDrop finds the paper, takes the photo when you hold still, cuts the table away and straightens it.
-3. Tap **Send to PC**. `0088.jpg` is in your folder about a second later.
+3. Tap **Send to PC**. `0088.jpg` is in your folder a few seconds later.
 
 There are two apps with two logins. The phone login sends, the PC login receives.
 
