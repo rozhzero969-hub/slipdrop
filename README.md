@@ -10,7 +10,7 @@ There are two apps with two logins. The phone login sends, the PC login receives
 
 ## Set up the iPhone
 
-1. Open the phone app's address in **Safari**. It is shown on the right of this page, under About.
+1. Open **https://rozhzero969-hub.github.io/slipdrop/** in Safari.
 2. Tap Share, then **Add to Home Screen**.
 3. Open SlipDrop from the Home Screen, sign in with the phone login and allow the camera.
 
