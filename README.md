@@ -18,7 +18,7 @@ Needs iOS 16.4 or newer.
 
 ## Set up the PC
 
-1. Download **SlipDrop-Setup.exe** from [Releases](../../releases/latest) and open it.
+1. Download **SlipDrop-Setup.exe** from [Releases](../../releases/latest) and open it. It works on Intel, AMD and ARM PCs.
 2. Windows may say it doesn't know the app, because it isn't signed with a paid certificate. Choose **More info**, then **Run anyway**.
 3. Sign in with the PC login and choose the folder for your receipts.
 

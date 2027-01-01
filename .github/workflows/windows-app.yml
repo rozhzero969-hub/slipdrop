@@ -28,7 +28,7 @@ jobs:
           tag="v$(node -p "require('./package.json').version")"
           if gh release view "$tag" >/dev/null 2>&1; then echo "needed=false"; else echo "needed=true"; fi >> "$GITHUB_OUTPUT"
 
-  release:
+  build:
     needs: check
     if: needs.check.outputs.needed == 'true'
     runs-on: windows-latest
@@ -40,29 +40,44 @@ jobs:
       - run: npm test
       - run: npm run build:desktop
       - run: npx electron-builder --win --publish never
-      - name: Start it once on a real Windows
-        shell: pwsh
-        run: |
-          $env:SLIPDROP_DATA = "$env:RUNNER_TEMP\slipdrop"
-          New-Item -ItemType Directory -Force $env:SLIPDROP_DATA | Out-Null
-          $p = Start-Process "release\win-unpacked\SlipDrop.exe" -PassThru
-          Start-Sleep 15
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
-          [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
-          $b.Save("$pwd\release\started.png")
-          if ($p.HasExited) { throw "SlipDrop closed by itself with code $($p.ExitCode)" }
-          if (-not (Test-Path "$env:SLIPDROP_DATA\settings.json")) { throw "SlipDrop didn't get as far as its settings" }
-          Stop-Process -Name SlipDrop -Force
       - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: started, path: release/started.png, if-no-files-found: ignore }
+        with:
+          name: installer
+          path: |
+            release/SlipDrop-Setup.exe
+            release/SlipDrop-Setup.exe.blockmap
+            release/latest.yml
+          compression-level: 0
+          if-no-files-found: error
+
+  # one installer for every PC, so it has to work on both kinds
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v7
+        with: { name: installer, path: release }
+      - run: node scripts/try-windows.mjs release/SlipDrop-Setup.exe
+
+  publish:
+    needs: try
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: installer, path: release }
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
         run: |
           tag="v$(node -p "require('./package.json').version")"
           gh release create "$tag" release/SlipDrop-Setup.exe release/SlipDrop-Setup.exe.blockmap release/latest.yml \
-            --target "$GITHUB_SHA" --title "SlipDrop ${tag#v}" --notes "Download SlipDrop-Setup.exe and open it. Windows may say it doesn't know the app: choose More info, then Run anyway."
+            --target "$GITHUB_SHA" --title "SlipDrop ${tag#v}" --notes "Download SlipDrop-Setup.exe and open it. It works on Intel, AMD and ARM PCs. Windows may say it doesn't know the app: choose More info, then Run anyway."

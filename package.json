@@ -1,7 +1,7 @@
 {
   "name": "slipdrop",
   "productName": "SlipDrop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Snap a receipt on your iPhone, get it cropped, named and saved in a folder on your PC.",
   "author": "SlipDrop",
@@ -57,7 +57,8 @@
         {
           "target": "nsis",
           "arch": [
-            "x64"
+            "x64",
+            "arm64"
           ]
         }
       ],
